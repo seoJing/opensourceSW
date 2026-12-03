@@ -521,13 +521,317 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/me/library:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+    get:
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/library/visits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+      - {name: id, in: path, required: true, schema: {type: string, maxLength: 64}}
+    put:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LibraryVisit'}
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/library/import:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+    post:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LibraryImport'}
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/settings:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+    patch:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LibrarySettings'}
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/favorites:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+    delete:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/favorites/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+      - {name: id, in: path, required: true, schema: {type: string, maxLength: 64}}
+    put:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LibraryVisit'}
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+    delete:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/history/menus:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+    delete:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/history/menus/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+      - {name: id, in: path, required: true, schema: {type: string, maxLength: 64}}
+    put:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+    delete:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/history/cafes:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+    delete:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/history/cafes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+      - {name: id, in: path, required: true, schema: {type: string, maxLength: 64}}
+    put:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LibraryVisit'}
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+    delete:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/visited-cafes:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+    delete:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+  /api/v1/me/visited-cafes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedUser'
+      - {name: id, in: path, required: true, schema: {type: string, maxLength: 64}}
+    put:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LibraryVisit'}
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
+    delete:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200': {$ref: '#/components/responses/LibraryResponse'}
+        '400': {$ref: '#/components/responses/LibraryError'}
+        '401': {$ref: '#/components/responses/LibraryError'}
+        '403': {$ref: '#/components/responses/LibraryError'}
+        '404': {$ref: '#/components/responses/LibraryError'}
+        '409': {$ref: '#/components/responses/LibraryError'}
+        '422': {$ref: '#/components/responses/LibraryError'}
 components:
+  responses:
+    LibraryResponse:
+      description: Current account library and import state
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/UserLibrary'}
+    LibraryError:
+      description: Invalid input, authentication, CSRF, session mismatch, catalog item or list limit error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
   securitySchemes:
     sessionCookie:
       type: apiKey
       in: cookie
       name: JSESSIONID
   schemas:
+    LibrarySettings:
+      type: object
+      additionalProperties: false
+      properties:
+        record: {type: boolean}
+        sort: {type: string, enum: [recent, name, distance]}
+    LibraryVisit:
+      type: object
+      additionalProperties: false
+      properties:
+        menuId: {type: string, maxLength: 64, nullable: true}
+    LibraryImportEntry:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: string, maxLength: 64}
+        menuIds: {type: array, maxItems: 30, items: {type: string, maxLength: 64}}
+    LibraryImport:
+      type: object
+      additionalProperties: false
+      properties:
+        decline: {type: boolean, default: false}
+        settings: {$ref: '#/components/schemas/LibrarySettings'}
+        favorites: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LibraryImportEntry'}}
+        recentMenus: {type: array, maxItems: 30, items: {$ref: '#/components/schemas/LibraryImportEntry'}}
+        recentCafes: {type: array, maxItems: 30, items: {$ref: '#/components/schemas/LibraryImportEntry'}}
+        viewed: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LibraryImportEntry'}}
+    LibraryCafeEntry:
+      type: object
+      required: [cafe, menus, seenAt]
+      properties:
+        cafe: {$ref: '#/components/schemas/MenuCard/properties/cafe'}
+        menus: {type: array, items: {$ref: '#/components/schemas/MenuCard'}}
+        seenAt: {type: integer, format: int64}
+    UserLibrary:
+      type: object
+      required: [settings, importState, favorites, recentMenus, recentCafes, viewed]
+      properties:
+        settings: {$ref: '#/components/schemas/LibrarySettings'}
+        importState: {type: string, enum: [eligible, imported, declined, closed]}
+        favorites: {type: array, items: {$ref: '#/components/schemas/LibraryCafeEntry'}}
+        recentCafes: {type: array, items: {$ref: '#/components/schemas/LibraryCafeEntry'}}
+        viewed: {type: array, items: {$ref: '#/components/schemas/LibraryCafeEntry'}}
+        recentMenus:
+          type: array
+          items:
+            type: object
+            required: [menu, seenAt]
+            properties:
+              menu: {$ref: '#/components/schemas/MenuCard'}
+              seenAt: {type: integer, format: int64}
     MenuCard:
       type: object
       nullable: true

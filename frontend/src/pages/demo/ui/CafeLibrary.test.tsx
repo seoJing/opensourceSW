@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Cafe, Menu } from '../api/demoApi'
-import { libraryKey, readLibrary } from '../model/library'
+import { createDemoApi, type Cafe, type DemoApi, type LibrarySnapshot, type Menu } from '../api/demoApi'
+import { emptyLibrary, libraryKey, persistLibrary, readLibrary } from '../model/library'
 import { MapExperience } from './MapExperience'
 
 vi.mock('./DemoMap', () => ({ DemoMap: () => <div aria-label="행궁동 카페 지도" /> }))
@@ -21,10 +21,73 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function page(id: string, mock = false) {
-  return <MapExperience key={id} user={{ id, displayName: id }} mock={mock}
+function page(id: string, mock = false, libraryApi?: DemoApi) {
+  return <MapExperience key={id} user={{ id, displayName: id }} mock={mock} libraryApi={libraryApi}
     history={[first]} error="" empty={false} busy={false} onNext={next} onReset={vi.fn()} onResurvey={vi.fn()} onLogout={vi.fn()} />
 }
+
+function serverLibrary(importState: LibrarySnapshot['importState'] = 'closed'): LibrarySnapshot {
+  return { ...emptyLibrary(), settings: { record: true, sort: 'recent' }, importState }
+}
+
+it('asks before importing and only writes the initial recommendation after a decision', async () => {
+  const key = libraryKey('member', false)
+  const favorite = { cafe, menus: [first], seenAt: 1 }
+  persistLibrary(key, { ...emptyLibrary(), favorites: [favorite], settings: { theme: 'dark-only', record: true, sort: 'name' } })
+  const transport = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(serverLibrary('eligible')))
+    .mockResolvedValueOnce(Response.json({ ...serverLibrary('imported'), favorites: [favorite] }))
+    .mockResolvedValueOnce(Response.json({ ...serverLibrary('imported'), favorites: [favorite] }))
+  render(page('member', false, createDemoApi(transport)))
+  await screen.findByRole('button', { name: '데이터 옮기기' })
+  expect(transport).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: '추천 카페 즐겨찾기' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: '데이터 옮기기' }))
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(3))
+  expect(transport.mock.calls.map(([url]) => url)).toEqual([
+    '/api/v1/me/library', '/api/v1/me/library/import', '/api/v1/me/library/visits/cafe',
+  ])
+  const [, request] = transport.mock.calls[1]
+  expect(new Headers(request?.headers).get('X-Expected-User')).toBe('member')
+  expect(JSON.parse(String(request?.body))).toMatchObject({ favorites: [{ id: 'cafe', menuIds: ['one'] }], settings: { sort: 'name' } })
+  expect(String(request?.body)).not.toContain('dark-only')
+  expect(readLibrary(key).favorites).toHaveLength(1)
+})
+
+it('shows an explicit load error and retries without disabling the recommendation', async () => {
+  const transport = vi.fn<typeof fetch>()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(Response.json(serverLibrary()))
+    .mockResolvedValueOnce(Response.json(serverLibrary()))
+  render(page('member', false, createDemoApi(transport)))
+  await waitFor(() => expect(transport).toHaveBeenCalledOnce())
+  fireEvent.click(screen.getByRole('button', { name: '내 카페' }))
+  await screen.findByText('내 카페 데이터를 불러오지 못했어요.')
+  expect(screen.queryByText('조회한 카페 목록이 비어 있어요.')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /자세히 보기/ })).toBeEnabled()
+  const retry = screen.getByRole('button', { name: '다시 불러오기' })
+  await waitFor(() => expect(retry).toBeEnabled())
+  fireEvent.click(retry)
+  expect(await screen.findByRole('dialog', { name: '내 카페' })).toBeInTheDocument()
+})
+
+it('aborts a previous account load and ignores its late favorite data', async () => {
+  let finishFirst!: (value: Response) => void
+  const transport = vi.fn<typeof fetch>()
+    .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve }))
+    .mockResolvedValueOnce(Response.json(serverLibrary()))
+    .mockResolvedValueOnce(Response.json(serverLibrary()))
+  const client = createDemoApi(transport)
+  const { rerender } = render(page('old', false, client))
+  await waitFor(() => expect(transport).toHaveBeenCalledOnce())
+  const oldSignal = transport.mock.calls[0][1]?.signal
+  rerender(page('new', false, client))
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(3))
+  expect(oldSignal?.aborted).toBe(true)
+  await act(async () => finishFirst(Response.json({ ...serverLibrary(), favorites: [{ cafe, menus: [first], seenAt: 1 }] })))
+  expect(screen.getByRole('button', { name: '추천 카페 즐겨찾기' })).toHaveAttribute('aria-pressed', 'false')
+})
 
 it('keeps a favorite across remounts, filters viewed cafes, and isolates account data', async () => {
   const { rerender } = render(page('one'))

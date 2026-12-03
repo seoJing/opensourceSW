@@ -45,7 +45,7 @@ final class ApiAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         String expectedUser = request.getHeader("X-Expected-User");
-        if (expectedUser != null && (path.equals("/api/v1/me/preferences") || path.equals("/api/v1/menu-recommendations"))
+        if (expectedUser != null && (path.startsWith("/api/v1/me/") || path.equals("/api/v1/menu-recommendations"))
                 && (!(authentication.getPrincipal() instanceof DemoUserDetails user)
                     || !matchesUser(expectedUser, user.userId()))) {
             errors.write(response, AuthErrorCode.SESSION_CHANGED);

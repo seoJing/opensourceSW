@@ -1,4 +1,5 @@
 import { validCoordinates } from '../model/geo'
+import type { Library } from '../model/library'
 
 export type Session = {
   authenticated: boolean
@@ -45,6 +46,17 @@ export type Menu = {
   cafe: Cafe
 }
 export type Recommendation = { menu: Menu | null }
+export type LibraryCollection = 'favorites' | 'recentMenus' | 'recentCafes' | 'viewed'
+export type AccountSettings = Pick<Library['settings'], 'record' | 'sort'>
+type ImportEntry = { id: string; menuIds?: string[] }
+export type LibraryImport = { decline: true } | ({ decline: false; settings: AccountSettings } & Record<LibraryCollection, ImportEntry[]>)
+export type LibrarySnapshot = Pick<Library, LibraryCollection> & {
+  settings: AccountSettings
+  importState: 'eligible' | 'imported' | 'declined' | 'closed'
+}
+const libraryPaths: Record<LibraryCollection, string> = {
+  favorites: '/me/favorites', recentMenus: '/me/history/menus', recentCafes: '/me/history/cafes', viewed: '/me/visited-cafes',
+}
 export type AnswerError = { field: string; questionId: string | null; reason: string; message: string }
 
 export class ApiError extends Error {
@@ -117,6 +129,22 @@ function normalizeRecommendation(value: unknown) {
   return { ...value, menu: { ...menu, cafe: { ...cafe, location: null } } }
 }
 
+function isLibrary(value: unknown): value is LibrarySnapshot {
+  if (!record(value) || !record(value.settings) || typeof value.settings.record !== 'boolean' ||
+    !['recent', 'name', 'distance'].includes(String(value.settings.sort)) ||
+    !['eligible', 'imported', 'declined', 'closed'].includes(String(value.importState))) return false
+
+  const isCafe = (cafe: unknown) => record(cafe) && [cafe.id, cafe.name, cafe.roadAddress].every(isText) &&
+    (cafe.location === null || validCoordinates(cafe.location)) &&
+    (cafe.directionsUrl === null || (isText(cafe.directionsUrl) && /^https?:\/\//i.test(cafe.directionsUrl)))
+  const isMenu = (menu: unknown) => record(menu) && isRecommendation({ menu })
+  const seen = (row: unknown): row is Record<string, unknown> => record(row) && Number.isSafeInteger(row.seenAt)
+  const cafeRows = (rows: unknown) => Array.isArray(rows) && rows.every(row =>
+    seen(row) && isCafe(row.cafe) && Array.isArray(row.menus) && row.menus.every(isMenu))
+  return cafeRows(value.favorites) && cafeRows(value.recentCafes) && cafeRows(value.viewed) &&
+    Array.isArray(value.recentMenus) && value.recentMenus.every(row => seen(row) && isMenu(row.menu))
+}
+
 function checked<T>(value: unknown, validate: (value: unknown) => value is T): T {
   if (!validate(value)) throw new ApiError(200, 'INVALID_RESPONSE', '서버 응답 형식을 확인해 주세요.')
   return value
@@ -125,10 +153,11 @@ function checked<T>(value: unknown, validate: (value: unknown) => value is T): T
 export function createDemoApi(transport: typeof fetch = (...args) => fetch(...args)) {
   let csrfToken = ''
   let userId: string | undefined
-  async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, expectedStatus = 200): Promise<unknown> {
+  async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, expectedStatus = 200, expectedUser?: string): Promise<unknown> {
     const headers = new Headers({ Accept: 'application/json' })
     if (method !== 'GET') headers.set('X-CSRF-TOKEN', csrfToken)
-    if (userId && (path === '/me/preferences' || path === '/menu-recommendations')) {
+    if (expectedUser) headers.set('X-Expected-User', encodeURIComponent(expectedUser))
+    else if (userId && (path === '/me/preferences' || path === '/menu-recommendations')) {
       headers.set('X-Expected-User', encodeURIComponent(userId))
     }
     if (body !== undefined) headers.set('Content-Type', 'application/json')
@@ -164,7 +193,21 @@ export function createDemoApi(transport: typeof fetch = (...args) => fetch(...ar
     return value
   }
 
+  const library = async (user: string, signal: AbortSignal, path: string, method = 'GET', body?: unknown) =>
+    checked(await request(path, method, body, signal, 200, user), isLibrary)
+
   return {
+    getLibrary: (user: string, signal: AbortSignal) => library(user, signal, '/me/library'),
+    putFavorite: (user: string, signal: AbortSignal, cafeId: string, menuId?: string) =>
+      library(user, signal, `/me/favorites/${encodeURIComponent(cafeId)}`, 'PUT', { menuId }),
+    saveVisit: (user: string, signal: AbortSignal, cafeId: string, menuId?: string) =>
+      library(user, signal, `/me/library/visits/${encodeURIComponent(cafeId)}`, 'PUT', { menuId }),
+    deleteLibrary: (user: string, signal: AbortSignal, collection: LibraryCollection, id?: string) =>
+      library(user, signal, libraryPaths[collection] + (id ? `/${encodeURIComponent(id)}` : ''), 'DELETE'),
+    patchLibrarySettings: (user: string, signal: AbortSignal, settings: Partial<AccountSettings>) =>
+      library(user, signal, '/me/settings', 'PATCH', settings),
+    importLibrary: (user: string, signal: AbortSignal, input: LibraryImport) =>
+      library(user, signal, '/me/library/import', 'POST', input),
     getSession: (signal?: AbortSignal) => session('GET', undefined, signal),
     login: (body: Login, signal?: AbortSignal) => session('POST', body, signal),
     logout: () => session('DELETE'),

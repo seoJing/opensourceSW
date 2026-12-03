@@ -179,6 +179,8 @@ Kubernetes 매니페스트, Container Registry 및 배포 자동화는
 
 ## 세션 인증과 회원가입
 
+사용자별 내 카페 데이터와 계정 설정은 V5의 개인 데이터 저장소를 사용한다. [개인 데이터 인계 문서](docs/user-library-handoff.md)에서 API와 로컬 이전 정책 및 검증 절차를 확인할 수 있다.
+
 Issue #18에서 환경설정 기반 시연 계정과 세션 인증을 도입했다. Issue #58에서 같은 세션 계약에 PostgreSQL 회원가입과 DB 계정 인증을 추가했다.
 
 기존 시연 계정과 PostgreSQL에 가입한 회원이 같은 세션 API를 사용한다. 회원가입 경로는 `POST /api/v1/auth/register`이다. 비밀번호 찾기와 소셜 로그인은 지원하지 않는다.
