@@ -38,12 +38,32 @@ class PreferenceValidatorTests {
     }
 
     @Test
-    void rejectsIncompleteDuplicateAndUnknownAnswers() {
+    void rejectsMissingQuestion() {
         rejects(request(answer("Q1"), answer("M")), "MISSING_QUESTION");
+    }
+
+    @Test
+    void rejectsDuplicateQuestion() {
         rejects(request(answer("Q1"), answer("Q1")), "DUPLICATE_QUESTION");
+    }
+
+    @Test
+    void rejectsUnknownQuestion() {
         rejects(request(answer("wrong")), "UNKNOWN_QUESTION");
+    }
+
+    @Test
+    void rejectsUnknownOption() {
         rejects(request(answer("Q1", "wrong")), "UNKNOWN_OPTION");
+    }
+
+    @Test
+    void rejectsDuplicateOption() {
         rejects(request(answer("M", "A", "A")), "DUPLICATE_OPTION");
+    }
+
+    @Test
+    void rejectsExcessSelectionCount() {
         rejects(request(answer("Q1", "A", "B")), "SELECTION_COUNT");
     }
 
