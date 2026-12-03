@@ -1,10 +1,7 @@
 package com.suwontrip.app.auth.service;
 
-import com.suwontrip.app.auth.config.AuthProperties;
 import com.suwontrip.app.auth.dto.LoginRequest;
 import com.suwontrip.app.auth.dto.SessionResponse;
-import com.suwontrip.app.auth.exception.AuthErrorCode;
-import com.suwontrip.app.auth.exception.AuthException;
 import com.suwontrip.app.auth.security.SessionSecurity;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -15,14 +12,12 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class AuthSessionService {
-    private final AuthProperties properties;
     private final LoginAttemptLimiter limiter;
     private final AuthenticationManager authenticationManager;
     private final SessionSecurity sessions;
 
-    public AuthSessionService(AuthProperties properties, LoginAttemptLimiter limiter,
+    public AuthSessionService(LoginAttemptLimiter limiter,
                               AuthenticationManager authenticationManager, SessionSecurity sessions) {
-        this.properties = properties;
         this.limiter = limiter;
         this.authenticationManager = authenticationManager;
         this.sessions = sessions;
@@ -34,10 +29,6 @@ public class AuthSessionService {
 
     public SessionResponse login(LoginRequest credentials, HttpServletRequest request,
                                  HttpServletResponse response) {
-
-        if (!properties.demo().configured()) {
-            throw new AuthException(AuthErrorCode.SERVICE_UNAVAILABLE);
-        }
 
         limiter.acquire(request.getRemoteAddr());
 

@@ -24,7 +24,7 @@ class AuthUnavailableAccountTests {
     void missingDemoAccountIsReportedRatherThanInventingOne() throws Exception {
         mvc.perform(post("/api/v1/auth/session").with(csrf()).contentType("application/json")
                         .content("{\"loginId\":\"any-account\",\"password\":\"any-password\"}"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
     }
 }

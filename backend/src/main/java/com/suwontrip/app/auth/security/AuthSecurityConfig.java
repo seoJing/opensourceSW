@@ -69,7 +69,7 @@ public class AuthSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**",
                                 "/api/v1/auth/session")
                         .permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/session").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/session", "/api/v1/auth/register").permitAll()
                         .anyRequest().authenticated())
 
                 .csrf(csrf -> csrf.csrfTokenRepository(tokens).csrfTokenRequestHandler(tokenHandler))

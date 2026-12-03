@@ -13,11 +13,13 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return <span className={`demo-brand${compact ? ' compact' : ''}`}><span className="brand-mark"><Glyph name="cup" size={22} /></span>카페 지도</span>
 }
 
-export function EntryFlow({ stage, onStage, onLogin, onStart, connected = false, mock = false, busy = false, error, blocked = false, onRetry, questionCount, onBack }: {
+export function EntryFlow({ stage, onStage, onLogin, onStart, connected = false, mock = false, busy = false, error, registration, registeredLoginId, blocked = false, onRetry, questionCount, onBack }: {
   stage: 'cover' | 'login' | 'welcome'
   onStage: (stage: 'cover' | 'login') => void
   onLogin: (input: Login) => void
   onStart: () => void
+  registration?: () => void
+  registeredLoginId?: string
   connected?: boolean
   mock?: boolean
   busy?: boolean
@@ -27,7 +29,7 @@ export function EntryFlow({ stage, onStage, onLogin, onStart, connected = false,
   questionCount?: number
   onBack?: () => void
 }) {
-  const [loginId, setLoginId] = useState('')
+  const [loginId, setLoginId] = useState(registeredLoginId ?? '')
   const [password, setPassword] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [stage])
@@ -45,6 +47,7 @@ export function EntryFlow({ stage, onStage, onLogin, onStart, connected = false,
     </div> : stage === 'login' ? <section className="flow-panel entrance" key="login">
       <button type="button" className="icon-button flow-back" aria-label="표지로 돌아가기" disabled={busy} onClick={() => onStage('cover')}><Glyph name="back" /></button>
       <h1 ref={heading} tabIndex={-1}>로그인</h1>
+      {registeredLoginId && <p className="login-hint" role="status">가입했어요. 새 계정으로 로그인해 주세요.</p>}
       <form onSubmit={login} className="login-form">
         <TextField label="아이디" value={loginId} onValueChange={({ value }) => setLoginId(value)}><TextFieldInput name="loginId" autoComplete="off" placeholder="아이디를 입력해주세요" maxLength={128} required /></TextField>
         <TextField label="비밀번호" value={password} onValueChange={({ value }) => setPassword(value)}><TextFieldInput name="password" type="password" autoComplete="off" placeholder="비밀번호를 입력해주세요" required /></TextField>
@@ -52,6 +55,7 @@ export function EntryFlow({ stage, onStage, onLogin, onStart, connected = false,
         {mock && <p className="login-hint">개발용 Mock입니다. 테스트용 아이디와 비밀번호를 입력해 주세요.</p>}
         <ActionButton type="submit" variant="brandSolid" size="large" disabled={!loginId.trim() || !password || busy || blocked}>로그인<Glyph name="arrow" /></ActionButton>
       </form>
+      {registration && <ActionButton variant="neutralOutline" size="large" disabled={busy} onClick={registration}>회원가입</ActionButton>}
     </section> : <section className="flow-panel welcome-panel entrance" key="welcome">
       <span className="welcome-symbol" aria-hidden="true">✳</span><h1 ref={heading} tabIndex={-1}>취향 설문</h1><p>메뉴 탐색에 사용할 취향을 선택해주세요.</p><div className="welcome-meta"><span>{questionCount ?? 5}개의 질문</span></div><ActionButton variant="brandSolid" size="large" disabled={busy} onClick={onStart}>설문 시작<Glyph name="arrow" /></ActionButton>
       {onBack && <button type="button" className="text-button" disabled={busy} onClick={onBack}>로그아웃</button>}

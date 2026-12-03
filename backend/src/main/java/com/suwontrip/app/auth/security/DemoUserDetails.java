@@ -1,7 +1,5 @@
 package com.suwontrip.app.auth.security;
 
-import com.suwontrip.app.auth.config.AuthProperties;
-
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.userdetails.User;
 
@@ -12,10 +10,10 @@ final class DemoUserDetails extends User {
     private final String userId;
     private final String displayName;
 
-    DemoUserDetails(AuthProperties.Demo demo) {
-        super(demo.loginId(), demo.passwordHash(), AuthorityUtils.createAuthorityList("ROLE_USER"));
-        this.userId = demo.userId();
-        this.displayName = demo.displayName();
+    DemoUserDetails(String userId, String loginId, String displayName, String passwordHash) {
+        super(loginId, passwordHash, AuthorityUtils.createAuthorityList("ROLE_USER"));
+        this.userId = userId;
+        this.displayName = displayName;
     }
 
     String userId() {

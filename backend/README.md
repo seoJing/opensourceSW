@@ -177,10 +177,19 @@ Windows PowerShell:
 Kubernetes 매니페스트, Container Registry 및 배포 자동화는
 실제 도입 시점에 별도 Issue와 PR로 구현한다.
 
-## 인증 기능 (Issue #18)
+## 세션 인증과 회원가입
 
-회원가입·비밀번호 찾기·소셜 로그인·계정 DB 관리는 구현 범위에 포함하지 않는다.
-작업 근거는 [Issue #18](https://github.com/seoJing/opensourceSW/issues/18)이다.
+Issue #18에서 환경설정 기반 시연 계정과 세션 인증을 도입했다. Issue #58에서 같은 세션 계약에 PostgreSQL 회원가입과 DB 계정 인증을 추가했다.
+
+기존 시연 계정과 PostgreSQL에 가입한 회원이 같은 세션 API를 사용한다. 회원가입 경로는 `POST /api/v1/auth/register`이다. 비밀번호 찾기와 소셜 로그인은 지원하지 않는다.
+
+Flyway V3은 메뉴 사진 매핑을 추가하며, V4가 `user_accounts`를 추가한다. 아이디는 앞뒤 공백 제거 및 영문 소문자 정규화 후 영문·숫자·밑줄 4~20자로 검사하며 DB UNIQUE 제약으로 중복을 차단한다. 닉네임은 문자·숫자·공백 2~20자다. 비밀번호는 8~64자 및 UTF-8 72바이트 이내이며 BCrypt 해시로만 저장한다. 기존 시연 계정 ID와 설문·카탈로그·사진 데이터는 그대로 유지된다.
+
+Compose로 PostgreSQL을 연결한 뒤 비로그인 세션을 조회해 CSRF 토큰을 얻고 가입을 호출한다. 가입 성공(201) 후 기존 세션 API에 로그인한다. 가입과 로그인은 서버와 프론트에서 독립적인 요청 제한 창을 사용한다. 설문·추천 접근 권한은 서버 인증 세션으로 결정한다. 프론트가 보내는 `X-Expected-User`는 계정 전환 시 오래된 요청을 걸러내는 보조 확인값이다.
+
+시연 계정 설정이 없어도 DB 계정 로그인이 가능하다. 조회 가능한 저장소에 계정이 없거나 비밀번호가 틀리면 `401 INVALID_CREDENTIALS`이다. 시연 계정에 대해서도 계정 테이블에서 충돌을 검사하므로 저장소 조회 실패나 식별자 충돌 시 `503 SERVICE_UNAVAILABLE`이며, 다른 계정으로 인증을 넘기지 않는다. 기존 시연 사용자 ID와 설문은 유지한다.
+
+기존 인증 타입 및 참조 변경 범위를 줄이기 위해 `DemoUserDetails`와 `DemoUserDetailsService`의 이름을 유지한다. 현재 두 클래스는 시연·DB 계정 모두의 인증 및 세션 식별을 담당한다. 프록시·마이그레이션 확인 절차는 [회원가입 인계](docs/registration-handoff.md)를 참고한다.
 공통 실행 설정, 프론트 프록시, 전역 문서의 변경은 별도 담당자와 합의한다.
 
 ### 패키지 구조
@@ -250,7 +259,7 @@ principal·자격 증명·해시는 응답에 직렬화하지 않는다. 성공�
 | 403 | `ACCESS_DENIED` | 일반 권한 거부 fallback |
 | 429 | `TOO_MANY_ATTEMPTS` | 로그인 시도 제한, 정수 초 `Retry-After` 포함 |
 | 500 | `INTERNAL_ERROR` | 예상하지 못한 세션 API 오류, 내부 상세는 응답에서 제외 |
-| 503 | `SERVICE_UNAVAILABLE` | 시연 계정 미설정 또는 제한기 저장 용량 부족 |
+| 503 | `SERVICE_UNAVAILABLE` | 계정 저장소 이용 불가, 계정 설정 충돌 또는 제한기 저장 용량 부족 |
 
 예상하지 못한 세션 API 예외는 서버에 기록하고 500 `INTERNAL_ERROR`로 응답한다. 지원하지 않는 메서드·미디어 타입의 405/415 상태는 유지하며, 그 응답의 JSON·코드 계약은 후속 검토 대상이다.
 
@@ -320,7 +329,7 @@ sh mvnw -B -ntp clean verify
 - `integration`: 실제 Servlet 서버의 쿠키 속성·로그인 유지·세션 교체·로그아웃 후 재사용 거부
 
 H2 기반 테스트와 실제 PostgreSQL을 연결한 backend 컨테이너 검증은 구분한다.
-회원가입·설문·추천 endpoint는 검증을 위한 목적으로도 프로덕션에 추가하지 않는다.
+검증 전용 endpoint를 프로덕션에 추가하지 않는다.
 
 ### 의존성과 인수인계
 

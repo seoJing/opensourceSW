@@ -6,6 +6,9 @@ export type Session = {
   csrfToken: string
 }
 
+export type Registration = { loginId: string; password: string; displayName: string }
+export type RegisteredUser = { id: string; loginId: string; displayName: string }
+
 export type Login = { loginId: string; password: string }
 export type Question = {
   id: string
@@ -121,9 +124,13 @@ function checked<T>(value: unknown, validate: (value: unknown) => value is T): T
 
 export function createDemoApi(transport: typeof fetch = (...args) => fetch(...args)) {
   let csrfToken = ''
-  async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<unknown> {
+  let userId: string | undefined
+  async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, expectedStatus = 200): Promise<unknown> {
     const headers = new Headers({ Accept: 'application/json' })
     if (method !== 'GET') headers.set('X-CSRF-TOKEN', csrfToken)
+    if (userId && (path === '/me/preferences' || path === '/menu-recommendations')) {
+      headers.set('X-Expected-User', encodeURIComponent(userId))
+    }
     if (body !== undefined) headers.set('Content-Type', 'application/json')
     const timeout = AbortSignal.timeout(15000)
     const response = await transport('/api/v1' + path, {
@@ -140,7 +147,7 @@ export function createDemoApi(transport: typeof fetch = (...args) => fetch(...ar
     if (!record(data)) {
       throw new ApiError(response.status, 'INVALID_RESPONSE', '서버 응답 형식을 확인해 주세요.')
     }
-    if (response.status !== 200) {
+    if (response.status !== expectedStatus) {
       throw new ApiError(response.status, isText(data.code) ? data.code : 'HTTP_ERROR',
         isText(data.message) ? data.message : '요청을 처리하지 못했어요.',
         Array.isArray(data.errors) ? data.errors.filter(isAnswerError) : [],
@@ -153,13 +160,16 @@ export function createDemoApi(transport: typeof fetch = (...args) => fetch(...ar
     const value = checked(await request('/auth/session', method, body, signal), isSession)
     if (signal?.aborted) throw new DOMException('Request aborted', 'AbortError')
     csrfToken = value.csrfToken
+    userId = value.user?.id
     return value
   }
 
   return {
     getSession: (signal?: AbortSignal) => session('GET', undefined, signal),
-    login: (body: Login) => session('POST', body),
+    login: (body: Login, signal?: AbortSignal) => session('POST', body, signal),
     logout: () => session('DELETE'),
+    register: async (body: Registration, signal?: AbortSignal) => checked(await request('/auth/register', 'POST', body, signal, 201),
+      (value): value is RegisteredUser => record(value) && isText(value.id) && isText(value.loginId) && isText(value.displayName)),
     getQuestionnaire: async () => checked(await request('/preference-questionnaire'), isQuestionnaire),
     getPreferences: async () => checked(await request('/me/preferences'), isPreferences),
     savePreferences: async (body: Submission) => checked(await request('/me/preferences', 'PUT', body),

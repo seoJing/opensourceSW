@@ -1,6 +1,11 @@
 package com.suwontrip.app.auth.security;
 
+import java.util.Optional;
+
 import com.suwontrip.app.auth.config.AuthProperties;
+import com.suwontrip.app.auth.service.AccountRepository;
+import com.suwontrip.app.auth.exception.AuthErrorCode;
+import com.suwontrip.app.auth.exception.AuthException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -10,7 +15,10 @@ import org.springframework.stereotype.Service;
 public class DemoUserDetailsService implements UserDetailsService {
     private final AuthProperties properties;
 
-    public DemoUserDetailsService(AuthProperties properties) {
+    private final AccountRepository accounts;
+
+    public DemoUserDetailsService(AuthProperties properties, AccountRepository accounts) {
+        this.accounts = accounts;
         this.properties = properties;
     }
 
@@ -18,11 +26,17 @@ public class DemoUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String loginId) {
         AuthProperties.Demo demo = properties.demo();
 
-        if (!demo.configured() || !demo.loginId().equals(loginId)) {
-            throw new UsernameNotFoundException("계정 정보를 확인해 주세요.");
+        String normalized = LoginIds.normalize(loginId);
+        boolean matchesDemo = demo.configured() && normalized.equals(LoginIds.normalize(demo.loginId()));
+        Optional<AccountRepository.Account> account = LoginIds.validInput(loginId) ? accounts.findByLoginId(normalized) : Optional.empty();
+        if ((matchesDemo && (account.isPresent() || accounts.containsId(demo.userId())))
+                || account.filter(value -> value.id().equals(demo.userId())).isPresent()) {
+            throw new AuthException(AuthErrorCode.SERVICE_UNAVAILABLE);
         }
-
-        // 요청마다 새 객체를 만들어 인증 과정에서 자격 증명이 지워져도 설정값은 유지
-        return new DemoUserDetails(demo);
+        if (matchesDemo && demo.loginId().equals(loginId)) {
+            return new DemoUserDetails(demo.userId(), demo.loginId(), demo.displayName(), demo.passwordHash());
+        }
+        return account.map(value -> new DemoUserDetails(value.id(), value.loginId(), value.displayName(), value.passwordHash()))
+                .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
     }
 }
