@@ -1,6 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDemoApi } from './demoApi'
 
+it('posts registration with the guest CSRF token and accepts a 201 response', async () => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ authenticated: false, user: null, csrfToken: 'guest' }))
+    .mockResolvedValueOnce(Response.json({ id: 'account:test', loginId: 'reader', displayName: 'Reader' }, { status: 201 }))
+  const api = createDemoApi(fetcher)
+  await api.getSession()
+  const input = { loginId: 'Reader', password: 'fixture-password', displayName: 'Reader' }
+  await expect(api.register(input)).resolves.toMatchObject({ loginId: 'reader' })
+  const [url, init] = fetcher.mock.calls[1]
+  expect(url).toBe('/api/v1/auth/register')
+  expect(init?.method).toBe('POST')
+  expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBe('guest')
+  expect(JSON.parse(String(init?.body))).toEqual(input)
+})
+
 describe('demo API', () => {
   it('uses a same-origin cookie and rotates CSRF tokens across login and logout', async () => {
     const guest = { authenticated: false, user: null }

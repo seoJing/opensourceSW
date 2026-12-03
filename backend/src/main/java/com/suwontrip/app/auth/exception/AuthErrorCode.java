@@ -4,6 +4,10 @@ import org.springframework.http.HttpStatus;
 
 public enum AuthErrorCode {
 
+    INVALID_REGISTRATION(HttpStatus.UNPROCESSABLE_ENTITY, "회원가입 입력값을 확인해 주세요."),
+    LOGIN_ID_UNAVAILABLE(HttpStatus.CONFLICT, "사용할 수 없는 아이디예요."),
+    ALREADY_AUTHENTICATED(HttpStatus.CONFLICT, "로그아웃한 뒤 회원가입해 주세요."),
+    SESSION_CHANGED(HttpStatus.CONFLICT, "로그인한 계정이 변경됐어요."),
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "로그인 요청 형식을 확인해 주세요."),
 
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "로그인 정보를 확인해 주세요."),

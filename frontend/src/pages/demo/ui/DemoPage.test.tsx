@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, type Recommendation } from '../api/demoApi'
 import { createMockApi, questionnaire } from '../mock/mockApi'
@@ -21,6 +21,137 @@ async function finishSurvey() {
   for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: '다음' }))
   fireEvent.click(screen.getByRole('button', { name: '완료' }))
 }
+
+const limited = (seconds: number) => new ApiError(429, 'TOO_MANY_ATTEMPTS', '요청 제한', [], seconds)
+const registered = { id: 'account:test', loginId: 'new_reader', displayName: '새 사용자' }
+const button = (name: string) => screen.getByRole('button', { name })
+const fill = (name: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(name, { exact: true }), { target: { value } })
+
+function fillRegistration() {
+  fill('닉네임', registered.displayName)
+  fill('아이디', registered.loginId)
+  fill('비밀번호', 'test-password')
+  fill('비밀번호 확인', 'test-password')
+}
+
+describe('separate authentication rate limits', () => {
+  beforeEach(() => sessionStorage.clear())
+
+  it('keeps the signup limit after navigation and still lets the user log in', async () => {
+    const api = createMockApi()
+    const signup = vi.spyOn(api, 'register').mockRejectedValueOnce(limited(30))
+    const signIn = vi.spyOn(api, 'login')
+    render(<DemoPage api={api} />)
+    await waitFor(() => expect(button('시작하기')).toBeEnabled())
+    fireEvent.click(button('시작하기'))
+    fireEvent.click(button('회원가입'))
+    fillRegistration()
+    fireEvent.click(button('가입하기'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('30초 후에 다시 가입')
+    expect(button('가입하기')).toBeDisabled()
+    fireEvent.click(button('로그인으로 돌아가기'))
+    fill('아이디', registered.loginId)
+    fill('비밀번호', 'test-password')
+    expect(button('로그인')).toBeEnabled()
+    fireEvent.click(button('회원가입'))
+    expect(button('가입하기')).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('30초 후에 다시 가입')
+    fireEvent.click(button('로그인으로 돌아가기'))
+    fill('아이디', registered.loginId)
+    fill('비밀번호', 'test-password')
+    fireEvent.click(button('로그인'))
+    expect(await screen.findByRole('button', { name: '설문 시작' })).toBeEnabled()
+    expect(signIn).toHaveBeenCalledOnce()
+    expect(signup).toHaveBeenCalledOnce()
+  })
+
+  it('lets signup proceed after login is limited and expires each limit independently', async () => {
+    const api = createMockApi()
+    const signIn = vi.spyOn(api, 'login').mockRejectedValueOnce(limited(3))
+    const signup = vi.spyOn(api, 'register').mockRejectedValueOnce(limited(8)).mockResolvedValue(registered)
+    const view = render(<DemoPage api={api} />)
+    await waitFor(() => expect(button('시작하기')).toBeEnabled())
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(button('시작하기'))
+      fill('아이디', registered.loginId)
+      fill('비밀번호', 'test-password')
+      await act(async () => { fireEvent.click(button('로그인')) })
+      fill('비밀번호', 'test-password')
+      expect(button('로그인')).toBeDisabled()
+      fireEvent.click(button('회원가입'))
+      fillRegistration()
+      expect(button('가입하기')).toBeEnabled()
+      await act(async () => { fireEvent.click(button('가입하기')) })
+      fillRegistration()
+      expect(button('가입하기')).toBeDisabled()
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(button('가입하기')).toBeDisabled()
+      fireEvent.click(button('로그인으로 돌아가기'))
+      fill('아이디', registered.loginId)
+      fill('비밀번호', 'test-password')
+      expect(button('로그인')).toBeEnabled()
+      fireEvent.click(button('회원가입'))
+      fillRegistration()
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(button('가입하기')).toBeEnabled()
+      await act(async () => { fireEvent.click(button('가입하기')) })
+      expect(screen.getByRole('heading', { name: '로그인' })).toBeVisible()
+      expect(signIn).toHaveBeenCalledOnce()
+      expect(signup).toHaveBeenCalledTimes(2)
+    } finally {
+      view.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a single pending signup and discards it on unmount', async () => {
+    const api = createMockApi()
+    let complete: ((account: typeof registered) => void) | undefined
+    const signup = vi.spyOn(api, 'register').mockReturnValue(new Promise(resolve => { complete = resolve }))
+    const view = render(<DemoPage api={api} />)
+    await waitFor(() => expect(button('시작하기')).toBeEnabled())
+    fireEvent.click(button('시작하기'))
+    fireEvent.click(button('회원가입'))
+    fillRegistration()
+    fireEvent.click(button('가입하기'))
+    await waitFor(() => expect(signup).toHaveBeenCalledOnce())
+    expect(button('가입 중…')).toBeDisabled()
+    expect(button('로그인으로 돌아가기')).toBeDisabled()
+    fireEvent.submit(screen.getByLabelText('닉네임').closest('form')!)
+    expect(signup).toHaveBeenCalledOnce()
+    const signal = signup.mock.calls[0][1]
+    view.unmount()
+    expect(signal?.aborted).toBe(true)
+    await act(async () => { complete?.(registered) })
+    expect(screen.queryByText('가입했어요. 새 계정으로 로그인해 주세요.')).not.toBeInTheDocument()
+  })
+
+  it('clears an active retry timer on unmount', async () => {
+    const api = createMockApi()
+    vi.spyOn(api, 'register').mockRejectedValueOnce(limited(22))
+    const view = render(<DemoPage api={api} />)
+    await waitFor(() => expect(button('시작하기')).toBeEnabled())
+    vi.useFakeTimers()
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    const clear = vi.spyOn(globalThis, 'clearTimeout')
+    try {
+      fireEvent.click(button('시작하기'))
+      fireEvent.click(button('회원가입'))
+      fillRegistration()
+      await act(async () => { fireEvent.click(button('가입하기')) })
+      const timer = timers.mock.calls.findIndex(([, delay]) => delay === 22000)
+      expect(timer).toBeGreaterThanOrEqual(0)
+      view.unmount()
+      expect(clear).toHaveBeenCalledWith(timers.mock.results[timer].value)
+    } finally {
+      timers.mockRestore()
+      clear.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+})
 
 describe('API-connected cafe journey', () => {
   beforeEach(() => sessionStorage.clear())

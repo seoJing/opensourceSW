@@ -6,6 +6,8 @@ import com.suwontrip.app.auth.exception.AuthException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
+import org.springframework.dao.DataAccessException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -15,7 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = AuthSessionController.class)
+@RestControllerAdvice(assignableTypes = { AuthSessionController.class, RegistrationController.class })
 public class AuthExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(AuthExceptionHandler.class);
 
@@ -27,6 +29,11 @@ public class AuthExceptionHandler {
             response.header(HttpHeaders.RETRY_AFTER, exception.retryAfter().toString());
         }
         return response.body(AuthErrorResponse.from(exception.code()));
+    }
+
+    @ExceptionHandler({ DataAccessException.class, InternalAuthenticationServiceException.class })
+    public ResponseEntity<AuthErrorResponse> storageUnavailable() {
+        return response(AuthErrorCode.SERVICE_UNAVAILABLE);
     }
 
     @ExceptionHandler(BadCredentialsException.class)
@@ -45,7 +52,7 @@ public class AuthExceptionHandler {
         if (exception instanceof ErrorResponse) {
             throw exception;
         }
-        log.error("Unexpected session API failure", exception);
+        log.error("Unexpected authentication API failure ({})", exception.getClass().getSimpleName());
         return response(AuthErrorCode.INTERNAL_ERROR);
     }
 

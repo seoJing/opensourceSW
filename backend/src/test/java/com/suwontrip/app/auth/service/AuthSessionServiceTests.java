@@ -1,8 +1,5 @@
 package com.suwontrip.app.auth.service;
 
-import java.time.Duration;
-
-import com.suwontrip.app.auth.config.AuthProperties;
 import com.suwontrip.app.auth.dto.LoginRequest;
 import com.suwontrip.app.auth.dto.SessionResponse;
 import com.suwontrip.app.auth.exception.AuthErrorCode;
@@ -42,7 +39,15 @@ class AuthSessionServiceTests {
 
     @BeforeEach
     void setUp() {
-        service = service(new AuthProperties.Demo("test-user", "test", AuthTestAccount.LOGIN_ID, AuthTestAccount.HASH));
+        service = new AuthSessionService(limiter, authenticationManager, sessions);
+    }
+
+    @Test
+    void unknownAccountIsRejectedWithoutChangingSession() {
+        var unknown = new LoginRequest("unknown-account", AuthTestAccount.PASSWORD);
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("invalid"));
+        assertThatThrownBy(() -> service.login(unknown, request, response)).isInstanceOf(BadCredentialsException.class);
+        verifyNoInteractions(sessions);
     }
 
     @Test
@@ -62,15 +67,6 @@ class AuthSessionServiceTests {
     }
 
     @Test
-    void unconfiguredAccountDoesNotAuthenticateOrModifySession() {
-        service = service(new AuthProperties.Demo("", "", "", ""));
-        assertThatThrownBy(() -> service.login(credentials, request, response))
-                .isInstanceOfSatisfying(AuthException.class,
-                        exception -> assertThat(exception.code()).isEqualTo(AuthErrorCode.SERVICE_UNAVAILABLE));
-        verifyNoInteractions(limiter, authenticationManager, sessions);
-    }
-
-    @Test
     void exhaustedRateLimitPreventsPasswordVerificationAndSessionMutation() {
         doThrow(new AuthException(AuthErrorCode.TOO_MANY_ATTEMPTS, 60L)).when(limiter)
                 .acquire(request.getRemoteAddr());
@@ -86,8 +82,4 @@ class AuthSessionServiceTests {
         verifyNoInteractions(sessions);
     }
 
-    private AuthSessionService service(AuthProperties.Demo demo) {
-        return new AuthSessionService(new AuthProperties(demo, 5, Duration.ofMinutes(1), 1000),
-                limiter, authenticationManager, sessions);
-    }
 }
