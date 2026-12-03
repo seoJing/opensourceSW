@@ -6,6 +6,7 @@ import { toggleAnswer, type Answers } from '../model/demo'
 import type { AnswerError, Login, Questionnaire } from '../api/demoApi'
 import { showsQuestion } from '../model/preferences'
 import { Glyph } from './Icons'
+import { AuthHeading, AuthPasswordInput } from './AuthFields'
 
 const noErrors: AnswerError[] = []
 
@@ -44,25 +45,28 @@ export function EntryFlow({ stage, onStage, onLogin, onStart, connected = false,
     {stage === 'cover' ? <div className="cover-layout entrance" key="cover">
       <div className="cover-copy"><h1 ref={heading} tabIndex={-1}>행궁동<br /><span>카페 탐색</span></h1><ActionButton variant="brandSolid" size="large" className="cover-start" disabled={busy} onClick={() => onStage('login')}>시작하기<Glyph name="arrow" /></ActionButton></div>
       <div className="cover-scene" aria-hidden="true"><div className="scene-orbit orbit-one" /><div className="scene-orbit orbit-two" /><div className="scene-map"><img src="/illustrations/cover-map.svg" alt="" /></div><div className="scene-cup"><img src="/illustrations/latte.svg" alt="" /></div><span className="scene-location"><Glyph name="pin" size={18} />행궁동</span><span className="scene-spark spark-one">✳</span><span className="scene-spark spark-two">✦</span><span className="scene-pin pin-one"><Glyph name="cup" size={20} /></span><span className="scene-pin pin-two"><Glyph name="cup" size={18} /></span></div>
-    </div> : stage === 'login' ? <section className="flow-panel entrance" key="login">
+    </div> : stage === 'login' ? <section className="flow-panel auth-panel entrance" key="login">
       <button type="button" className="icon-button flow-back" aria-label="표지로 돌아가기" disabled={busy} onClick={() => onStage('cover')}><Glyph name="back" /></button>
-      <h1 ref={heading} tabIndex={-1}>로그인</h1>
-      {registeredLoginId && <p className="login-hint" role="status">가입했어요. 새 계정으로 로그인해 주세요.</p>}
-      <form onSubmit={login} className="login-form">
-        <TextField label="아이디" value={loginId} onValueChange={({ value }) => setLoginId(value)}><TextFieldInput name="loginId" autoComplete="off" placeholder="아이디를 입력해주세요" maxLength={128} required /></TextField>
-        <TextField label="비밀번호" value={password} onValueChange={({ value }) => setPassword(value)}><TextFieldInput name="password" type="password" autoComplete="off" placeholder="비밀번호를 입력해주세요" required /></TextField>
+      <AuthHeading title="로그인" headingRef={heading}>취향에 맞는 행궁동 카페를 찾아보세요.</AuthHeading>
+      {registeredLoginId && <p className="auth-feedback auth-success" role="status"><Glyph name="check" size={18} />가입했어요. 새 계정으로 로그인해 주세요.</p>}
+      <form onSubmit={login} className="login-form" aria-busy={busy}>
+        <TextField label="아이디" value={loginId} onValueChange={({ value }) => setLoginId(value)}><TextFieldInput name="loginId" autoComplete="username" placeholder="아이디를 입력해 주세요" maxLength={128} required /></TextField>
+        <TextField label="비밀번호" value={password} onValueChange={({ value }) => setPassword(value)}><AuthPasswordInput name="password" label="비밀번호" autoComplete="current-password" placeholder="비밀번호를 입력해 주세요" required /></TextField>
         {!connected && <p className="login-hint">시연에서는 원하는 아이디와 비밀번호로 시작할 수 있어요.</p>}
         {mock && <p className="login-hint">개발용 Mock입니다. 테스트용 아이디와 비밀번호를 입력해 주세요.</p>}
-        <ActionButton type="submit" variant="brandSolid" size="large" disabled={!loginId.trim() || !password || busy || blocked}>로그인<Glyph name="arrow" /></ActionButton>
+        {error && <p className="auth-feedback auth-error" role="alert">{error}</p>}
+        <ActionButton type="submit" variant="brandSolid" size="large" aria-label="로그인" disabled={!loginId.trim() || !password || busy || blocked}>
+          {busy ? <><span className="auth-spinner" aria-hidden="true" />로그인 중…</> : <>로그인<Glyph name="arrow" /></>}
+        </ActionButton>
       </form>
-      {registration && <ActionButton variant="neutralOutline" size="large" disabled={busy} onClick={registration}>회원가입</ActionButton>}
+      {registration && <div className="auth-switch"><span>처음 방문하셨나요?</span><ActionButton type="button" variant="neutralOutline" size="large" disabled={busy} onClick={registration}>회원가입<Glyph name="chevron" size={18} /></ActionButton></div>}
     </section> : <section className="flow-panel welcome-panel entrance" key="welcome">
       <span className="welcome-symbol" aria-hidden="true">✳</span><h1 ref={heading} tabIndex={-1}>취향 설문</h1><p>메뉴 탐색에 사용할 취향을 선택해주세요.</p><div className="welcome-meta"><span>{questionCount ?? 5}개의 질문</span></div><ActionButton variant="brandSolid" size="large" disabled={busy} onClick={onStart}>설문 시작<Glyph name="arrow" /></ActionButton>
       {onBack && <button type="button" className="text-button" disabled={busy} onClick={onBack}>로그아웃</button>}
     </section>}
-    {(busy || error || onRetry) && <div className="entry-feedback">
+    {(busy || (error && stage !== 'login') || onRetry) && <div className="entry-feedback">
       {busy && <p role="status">서버 응답을 기다리고 있어요…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && stage !== 'login' && <p role="alert">{error}</p>}
       {onRetry && <button type="button" className="text-button" disabled={busy} onClick={onRetry}>다시 확인</button>}
     </div>}
     {!connected && <footer className="entry-footer"><span>중간 발표용 시연</span></footer>}

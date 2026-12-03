@@ -3,6 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 import { EntryFlow, Survey } from './Onboarding'
 
 describe('시연 진입과 설문', () => {
+  it('offers password visibility without submitting and shows signup success in the login form', () => {
+    const onLogin = vi.fn()
+    const registration = vi.fn()
+    render(<EntryFlow stage="login" connected registeredLoginId="new_reader" registration={registration}
+      onStage={vi.fn()} onLogin={onLogin} onStart={vi.fn()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('가입했어요.')
+    expect(screen.getByLabelText('아이디')).toHaveValue('new_reader')
+    const password = screen.getByLabelText('비밀번호', { exact: true })
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호 표시' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(onLogin).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '회원가입' }))
+    expect(registration).toHaveBeenCalledOnce()
+  })
+
   it('로그인은 빈 입력을 막고 입력 후 로컬 콜백만 실행한다', () => {
     const onLogin = vi.fn()
     render(<EntryFlow stage="login" onStage={vi.fn()} onLogin={onLogin} onStart={vi.fn()} />)

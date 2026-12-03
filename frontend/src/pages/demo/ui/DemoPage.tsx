@@ -172,7 +172,9 @@ export default function DemoPage({ api = defaultApi, mock = devMock }: { api?: D
       if (!signal?.aborted) await action(client, signal)
     } catch (problem) {
       if (signal?.aborted) return
-      const message = authAction === 'register' && problem instanceof ApiError && problem.code === 'TOO_MANY_ATTEMPTS' && problem.retryAfter
+      const message = authAction === 'register' && problem instanceof ApiError && problem.code === 'LOGIN_ID_UNAVAILABLE'
+        ? '사용할 수 없는 아이디예요. 다른 아이디를 입력해 주세요.'
+        : authAction === 'register' && problem instanceof ApiError && problem.code === 'TOO_MANY_ATTEMPTS' && problem.retryAfter
         ? `${problem.retryAfter}초 후에 다시 가입해 주세요.` : messageFor(problem)
       if (authAction) setAuthErrors(current => ({ ...current, [authAction]: message }))
       else setError(message)

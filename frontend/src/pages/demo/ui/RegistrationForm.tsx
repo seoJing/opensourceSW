@@ -3,6 +3,7 @@ import { ActionButton, TextField, TextFieldInput } from '../../../shared/ui'
 import type { Registration } from '../api/demoApi'
 import { Brand } from './Onboarding'
 import { Glyph } from './Icons'
+import { AuthHeading, AuthPasswordInput } from './AuthFields'
 
 export function RegistrationForm({ submit, back, busy, blocked, error }: {
   submit: (input: Registration) => void
@@ -44,30 +45,40 @@ export function RegistrationForm({ submit, back, busy, blocked, error }: {
   }
 
   const fields = [
-    { name: 'displayName', label: '닉네임', value: displayName, set: setDisplayName, auto: 'nickname' },
-    { name: 'loginId', label: '아이디', value: loginId, set: setLoginId, auto: 'username' },
-    { name: 'password', label: '비밀번호', value: password, set: setPassword, auto: 'new-password' },
-    { name: 'confirmation', label: '비밀번호 확인', value: confirmation, set: setConfirmation, auto: 'new-password' },
+    { name: 'displayName', label: '닉네임', value: displayName, set: setDisplayName, auto: 'nickname', hint: '문자·숫자·공백으로 2~20자' },
+    { name: 'loginId', label: '아이디', value: loginId, set: setLoginId, auto: 'username', hint: '영문·숫자·밑줄로 4~20자' },
+    { name: 'password', label: '비밀번호', value: password, set: setPassword, auto: 'new-password', hint: '8~64자, UTF-8 기준 최대 72바이트' },
+    { name: 'confirmation', label: '비밀번호 확인', value: confirmation, set: setConfirmation, auto: 'new-password', hint: '' },
   ] as const
+  const showMatch = password.length > 0 && confirmation.length > 0 && !(submitted && errors.confirmation)
+  const match = !errors.confirmation
 
   return <main className="entry-page stage-register">
     <header className="entry-header"><Brand /></header>
-    <section className="flow-panel entrance">
+    <section className="flow-panel auth-panel entrance">
       <button type="button" className="icon-button flow-back" aria-label="로그인으로 돌아가기" disabled={busy} onClick={back}><Glyph name="back" /></button>
-      <h1 ref={heading} tabIndex={-1}>회원가입</h1>
-      <form className="login-form" onSubmit={onSubmit} noValidate>
-        {fields.map(({ name, label, value, set, auto }) => {
+      <AuthHeading title="회원가입" headingRef={heading}>나만의 취향으로 카페 탐색을 시작해 보세요.</AuthHeading>
+      <form className="login-form" onSubmit={onSubmit} noValidate aria-busy={busy}>
+        {fields.map(({ name, label, value, set, auto, hint }) => {
           const errorText = submitted ? errors[name] : ''
+          const matchesPassword = name === 'confirmation' && showMatch
+          const description = errorText ? `${name}-error` : hint || matchesPassword ? `${name}-hint` : undefined
+          const inputProps = { name, autoComplete: auto, required: true, 'aria-describedby': description }
           return <div key={name}>
             <TextField label={label} value={value} onValueChange={({ value }) => set(value)} invalid={!!errorText}>
-              <TextFieldInput name={name} type={auto === 'new-password' ? 'password' : 'text'} required
-                autoComplete={auto} aria-describedby={errorText ? `${name}-error` : undefined} />
+              {auto === 'new-password' ? <AuthPasswordInput key={String(busy)} label={label} {...inputProps} /> : <TextFieldInput {...inputProps} />}
             </TextField>
-            {errorText && <p id={`${name}-error`} role="alert">{errorText}</p>}
+            {errorText && <p id={`${name}-error`} className="auth-field-error" role="alert">{errorText}</p>}
+            {!errorText && hint && <p id={`${name}-hint`} className="auth-field-hint">{hint}</p>}
+            {name === 'confirmation' && <p id="confirmation-hint" className={`auth-field-hint${matchesPassword && !match ? ' auth-field-error' : ''}`} role="status">
+              {matchesPassword && (match ? '비밀번호가 일치해요.' : '비밀번호가 아직 일치하지 않아요.')}
+            </p>}
           </div>
         })}
-        {error && <p className="login-hint" role="alert">{error}</p>}
-        <ActionButton type="submit" variant="brandSolid" size="large" disabled={busy || blocked}>{busy ? '가입 중…' : '가입하기'}<Glyph name="arrow" /></ActionButton>
+        {error && <p className="auth-feedback auth-error" role="alert">{error}</p>}
+        <ActionButton type="submit" variant="brandSolid" size="large" disabled={busy || blocked}>
+          {busy ? <><span className="auth-spinner" aria-hidden="true" />가입 중…</> : <>가입하기<Glyph name="arrow" /></>}
+        </ActionButton>
       </form>
     </section>
   </main>
