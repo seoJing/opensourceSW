@@ -6,6 +6,7 @@ import com.suwontrip.app.auth.security.SessionSecurity;
 import com.suwontrip.app.questionnaire.QuestionnaireDefinition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -22,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 
+import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -65,14 +67,18 @@ class MenuRecommendationHttpTests {
                 .andExpect(jsonPath("$.code").value("PREFERENCES_REQUIRED"));
     }
 
-    @Test
-    void returnsOneCardWithCafeOrExplicitNullOnExhaustion() throws Exception {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "https://example.invalid/menu.jpg")
+    void returnsOneCardWithNullablePhotoOrExplicitNullOnExhaustion(String imageUrl) throws Exception {
         login();
         when(profiles.findForUser("stored-account", "v0.1.0")).thenReturn(Optional.of(PROFILE));
         var cafe = new MenuCardLookup.Cafe("c", "검증 카페", "검증 주소", null, null);
-        var card = new MenuCardLookup.Card("m", "c", "검증 메뉴", "", null, "검증 메뉴", false, cafe);
+        var card = new MenuCardLookup.Card("m", "c", "검증 메뉴", "", imageUrl, "검증 메뉴", false, cafe);
         when(cards.next(PROFILE, Set.of())).thenReturn(Optional.of(card));
         mvc.perform(submit(body(List.of()))).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.menu.imageUrl").hasJsonPath())
+                .andExpect(jsonPath("$.menu.imageUrl").value(is(imageUrl)))
                 .andExpect(content().json(json.writeValueAsString(Map.of("menu", card)), true));
         mvc.perform(submit(body(List.of("m")))).andExpect(status().isOk()).andExpect(content().string("{\"menu\":null}"));
     }

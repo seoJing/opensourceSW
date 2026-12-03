@@ -77,6 +77,30 @@ abstract class CatalogPersistenceContract {
     }
 
     @Test
+    void servesTheMatchedPhotoOnlyForItsCatalogAndKeepsMenusWithoutPhotos() {
+        importer.importDocument(document("photos-v1"));
+        String digest = repository.activeDataset().orElseThrow().sha256();
+        String image = "https://example.invalid/latte.jpg";
+        jdbc.update("INSERT INTO catalog_menu_photo (catalog_sha256, menu_id, image_url) VALUES (?, ?, ?)",
+                digest, "menu-2", image);
+        var lookup = new CatalogMenuCardLookup(repository,
+                new MenuRecommendationRepository(new NamedParameterJdbcTemplate(jdbc)));
+        var profile = new PreferenceProfile(null, null, null, null, null, null);
+
+        var first = lookup.next(profile, Set.of()).orElseThrow();
+        assertThat(first.id()).isEqualTo("menu-2");
+        assertThat(first.imageUrl()).isEqualTo(image);
+        var second = lookup.next(profile, Set.of(first.id())).orElseThrow();
+        assertThat(second.id()).isEqualTo("menu-3");
+        assertThat(second.imageUrl()).isNull();
+
+        importer.importDocument(document("photos-v2"));
+        var reusedId = lookup.next(profile, Set.of()).orElseThrow();
+        assertThat(reusedId.id()).isEqualTo(first.id());
+        assertThat(reusedId.imageUrl()).isNull();
+    }
+
+    @Test
     void resolvesCatalogCardsInOrderWithNullableFields() {
         importer.importDocument(replace(document("v2"), "\"isDemo\": true", "\"isDemo\": false"));
         var candidates = new MenuRecommendationRepository(new NamedParameterJdbcTemplate(jdbc));

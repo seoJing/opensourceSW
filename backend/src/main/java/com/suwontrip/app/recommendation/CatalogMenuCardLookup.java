@@ -28,12 +28,13 @@ public class CatalogMenuCardLookup implements MenuCardLookup {
     public Optional<Card> next(PreferenceProfile profile, Set<String> excludedMenuIds) {
         var active = catalog.activeDataset().orElseThrow(() -> new DataRetrievalFailureException("No active catalog"));
         return candidates.first(active.dataVersion(), excludedMenuIds, profile).map(id -> {
-            var menu = catalog.findMenu(id).orElseThrow(() -> new IllegalStateException("Ranked menu missing"));
+            var entry = catalog.findMenuWithPhoto(id).orElseThrow(() -> new IllegalStateException("Ranked menu missing"));
+            var menu = entry.menu();
             var cafe = catalog.findCafe(menu.cafeId()).orElseThrow(() -> new IllegalStateException("Menu cafe missing"));
             var location = cafe.location() == null ? null
                     : new Location(cafe.location().latitude(), cafe.location().longitude());
             return new Card(id, cafe.id(), menu.name(), menu.description() == null ? "" : menu.description(),
-                    null, menu.name(), menu.isDemo(), new Cafe(cafe.id(), cafe.name(), cafe.roadAddress(),
+                    entry.imageUrl(), menu.name(), menu.isDemo(), new Cafe(cafe.id(), cafe.name(), cafe.roadAddress(),
                     location, directions(cafe)));
         });
     }

@@ -47,11 +47,18 @@ public final class CatalogRepository {
     }
 
     public Optional<CatalogMenu> findMenu(String id) {
+        return findMenuWithPhoto(id).map(MenuWithPhoto::menu);
+    }
+
+    public Optional<MenuWithPhoto> findMenuWithPhoto(String id) {
         return jdbc.query("""
-                SELECT m.* FROM catalog_menu m
+                SELECT m.*, p.image_url FROM catalog_menu m
                 JOIN catalog_active a ON a.data_version = m.data_version
+                JOIN catalog_dataset d ON d.data_version = m.data_version
+                LEFT JOIN catalog_menu_photo p ON p.catalog_sha256 = d.source_sha256 AND p.menu_id = m.menu_id
                 WHERE a.singleton_id = 1 AND m.menu_id = ?
-                """, (row, index) -> menu(row), id).stream().findFirst();
+                """, (row, index) -> new MenuWithPhoto(menu(row), row.getString("image_url")), id)
+                .stream().findFirst();
     }
 
     public List<CatalogMenu> findMenusByCafe(String cafeId, int limit, int offset) {
@@ -86,5 +93,8 @@ public final class CatalogRepository {
     }
 
     public record Dataset(String dataVersion, String sha256, int cafes, int menus) {
+    }
+
+    public record MenuWithPhoto(CatalogMenu menu, String imageUrl) {
     }
 }
