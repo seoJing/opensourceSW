@@ -2,6 +2,25 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { RegistrationForm } from './RegistrationForm'
 
+it('shows password requirements, updates the match hint and toggles visibility independently', () => {
+  render(<RegistrationForm submit={vi.fn()} back={vi.fn()} busy={false} blocked={false} error="" />)
+  const password = screen.getByLabelText('비밀번호', { exact: true })
+  const confirmation = screen.getByLabelText('비밀번호 확인', { exact: true })
+  expect(password).toHaveAccessibleDescription('8~64자, UTF-8 기준 최대 72바이트')
+  expect(password).toHaveAttribute('type', 'password')
+  expect(confirmation).toHaveAttribute('type', 'password')
+  fireEvent.change(password, { target: { value: 'test-password' } })
+  fireEvent.change(confirmation, { target: { value: 'different' } })
+  expect(screen.getByRole('status')).toHaveTextContent('비밀번호가 아직 일치하지 않아요.')
+  fireEvent.change(confirmation, { target: { value: 'test-password' } })
+  expect(confirmation).toHaveAccessibleDescription('비밀번호가 일치해요.')
+  fireEvent.click(screen.getByRole('button', { name: '비밀번호 표시' }))
+  expect(password).toHaveAttribute('type', 'text')
+  expect(confirmation).toHaveAttribute('type', 'password')
+  fireEvent.click(screen.getByRole('button', { name: '비밀번호 숨기기' }))
+  expect(password).toHaveAttribute('type', 'password')
+})
+
 it('validates matching passwords and clears credentials before returning to login', () => {
   const submit = vi.fn()
   const back = vi.fn()
