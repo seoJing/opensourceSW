@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Cafe, Menu, Session } from '../api/demoApi'
+import type { Cafe, DemoApi, Menu, Session } from '../api/demoApi'
 import { demoMap, mockCafes, mockMenus } from '../mock'
 import { directionsUrl } from '../model/demo'
 import { exclusionLimit } from '../model/preferences'
@@ -7,14 +7,16 @@ import { Glyph } from './Icons'
 import { Brand } from './Onboarding'
 import { DemoMap } from './DemoMap'
 import { CafeSheet } from './CafeSheet'
-import { CafeLibrary } from './CafeLibrary'
+import { CafeLibrary, type LibraryEdit } from './CafeLibrary'
 import { MenuImage } from './MenuImage'
 import { distanceLabel, distanceMeters, validCoordinates, withinMap, type Coordinates } from '../model/geo'
-import { cafeSnapshot, favoriteLimit, libraryKey, persistLibrary, readLibrary, remember } from '../model/library'
+import { cafeSnapshot, emptyLibrary, favoriteLimit, libraryKey, persistLibrary, readLibrary, remember, type Library } from '../model/library'
+import { importPayload, liveTheme, useRemoteLibrary } from '../model/remoteLibrary'
 
 type Props = {
   user: NonNullable<Session['user']>
   mock: boolean
+  libraryApi?: DemoApi | Promise<DemoApi>
   history: Menu[]
   empty: boolean
   busy: boolean
@@ -25,7 +27,7 @@ type Props = {
   onLogout: () => void
 }
 
-export function MapExperience({ user, mock, history, empty, busy, error, onNext, onReset, onResurvey, onLogout }: Props) {
+export function MapExperience({ user, mock, libraryApi, history, empty, busy, error, onNext, onReset, onResurvey, onLogout }: Props) {
   const [query, setQuery] = useState('')
   const [exploring, setExploring] = useState(true)
   const [pastIndex, setPastIndex] = useState<number>()
@@ -37,8 +39,10 @@ export function MapExperience({ user, mock, history, empty, busy, error, onNext,
   const [locationError, setLocationError] = useState('')
   const [locating, setLocating] = useState(false)
   const key = libraryKey(user.id, mock)
-  const [library, setLibrary] = useState(() => readLibrary(key))
-  const savedLibrary = useRef(library)
+  const [legacy, setLibrary] = useState(() => readLibrary(key))
+  const [theme, setTheme] = useState(() => liveTheme(key, legacy.settings.theme))
+  const savedLibrary = useRef(legacy)
+  const lastVisit = useRef<Menu | undefined>(undefined)
   const locationRequest = useRef<object | null>(null)
   const libraryOpener = useRef<HTMLButtonElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -58,26 +62,51 @@ export function MapExperience({ user, mock, history, empty, busy, error, onNext,
     setToast(message)
     timer.current = setTimeout(() => setToast(''), 5000)
   }, [])
+  const remote = useRemoteLibrary(libraryApi, user.id, legacy, notify)
+  const { request: libraryRequest, loading: libraryLoading } = remote
+  const recordVisits = remote.snapshot?.settings.record
+  const library: Library = libraryApi
+    ? { ...emptyLibrary(), ...remote.snapshot, settings: { ...emptyLibrary().settings, ...remote.snapshot?.settings, theme } }
+    : legacy
+  const ready = !libraryApi || (!!remote.snapshot && !remote.error && !remote.needsImport)
+
   useEffect(() => {
-    if (savedLibrary.current === library) return
-    savedLibrary.current = library
-    document.documentElement.dataset.seedColorMode = library.settings.theme
-    const saved = persistLibrary(key, library)
+    if (libraryApi) {
+      document.documentElement.dataset.seedColorMode = theme
+      return
+    }
+    if (savedLibrary.current === legacy) return
+    savedLibrary.current = legacy
+    document.documentElement.dataset.seedColorMode = legacy.settings.theme
+    const saved = persistLibrary(key, legacy)
     if (saved) return
     const timer = setTimeout(() => notify('브라우저에 저장하지 못했어요. 이 화면에서 계속 이용할 수 있어요.'), 0)
     return () => clearTimeout(timer)
-  }, [key, library, notify])
+  }, [key, legacy, libraryApi, notify, theme])
   useEffect(() => {
-    if (!activeMenu || !exploring) return
-    const timer = setTimeout(() => setLibrary(current => remember(current, activeMenu.cafe, activeMenu)), 0)
+    if (!activeMenu || !exploring) {
+      lastVisit.current = undefined
+      return
+    }
+    if (!ready || (libraryApi && libraryLoading) || lastVisit.current === activeMenu) return
+    const timer = setTimeout(() => {
+      lastVisit.current = activeMenu
+      if (!libraryApi) setLibrary(current => remember(current, activeMenu.cafe, activeMenu))
+      else if (recordVisits) {
+        void libraryRequest((client, signal) => client.saveVisit(user.id, signal, activeMenu.cafeId, activeMenu.id))
+      }
+    }, 0)
     return () => clearTimeout(timer)
-  }, [activeMenu, exploring])
+  }, [activeMenu, exploring, libraryApi, ready, libraryLoading, libraryRequest, recordVisits, user.id])
   const openCafe = useCallback((cafe: Cafe, menu?: Menu) => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setSelected({ cafe, menu })
     setSheetOpen(true)
-    setLibrary(current => remember(current, cafe, menu))
-  }, [])
+    if (!libraryApi) setLibrary(current => remember(current, cafe, menu))
+    else if (ready && recordVisits) {
+      void libraryRequest((client, signal) => client.saveVisit(user.id, signal, cafe.id, menu?.id), menu?.id ?? cafe.id)
+    }
+  }, [libraryApi, ready, libraryRequest, recordVisits, user.id])
   const selectCafe = useCallback((id: string) => {
     const cafe = cafes.find(item => item.id === id)
     if (cafe) openCafe(cafe, activeMenu?.cafeId === id ? activeMenu : history.find(menu => menu.cafeId === id))
@@ -120,7 +149,30 @@ export function MapExperience({ user, mock, history, empty, busy, error, onNext,
   }
 
   const favorite = (cafe: Cafe) => library.favorites.some(row => row.cafe.id === cafe.id)
+  function updateLibrary(change: (current: Library) => Library, edit?: LibraryEdit) {
+    if (!libraryApi) { setLibrary(change); return }
+    if (!ready || remote.loading) return
+    const nextTheme = change(library).settings.theme
+    if (nextTheme !== theme) {
+      setTheme(nextTheme)
+      try { localStorage.setItem(key + ':theme', nextTheme) }
+      catch { notify('이 기기에 화면 테마를 저장하지 못했어요.') }
+    }
+    if (edit?.kind === 'settings') {
+      void remote.request((client, signal) => client.patchLibrarySettings(user.id, signal, edit.value))
+    } else if (edit?.kind === 'delete') {
+      void remote.request((client, signal) => client.deleteLibrary(user.id, signal, edit.collection, edit.id))
+    }
+  }
+
   function toggleFavorite(cafe: Cafe, menu?: Menu) {
+    if (libraryApi) {
+      if (!ready || remote.loading) { notify('내 카페 데이터를 확인한 뒤 다시 시도해 주세요.'); return }
+      void remote.request((client, signal) => favorite(cafe)
+        ? client.deleteLibrary(user.id, signal, 'favorites', cafe.id)
+        : client.putFavorite(user.id, signal, cafe.id, menu?.id))
+      return
+    }
     if (!favorite(cafe) && library.favorites.length >= favoriteLimit) {
       notify('즐겨찾기는 최대 100곳까지 저장할 수 있어요.')
       return
@@ -144,7 +196,7 @@ export function MapExperience({ user, mock, history, empty, busy, error, onNext,
     <header className="map-topbar">
       {exploring && <button type="button" className="map-top-button" aria-label="지도 메인으로 돌아가기" onClick={() => setExploring(false)}><Glyph name="back" /></button>}
       {mock && <div className="map-search"><Glyph name="search" size={21} /><input type="search" aria-label="카페 또는 메뉴 검색" placeholder="카페 또는 메뉴 검색" value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" className="icon-button" aria-label="검색어 지우기" onClick={() => setQuery('')}><Glyph name="close" size={17} /></button>}</div>}
-      <button ref={libraryOpener} type="button" className="map-top-button library-launch" onClick={() => setLibraryOpen(true)}>내 카페</button>
+      <button ref={libraryOpener} type="button" className="map-top-button library-launch" onClick={() => { setLibraryOpen(true); if (libraryApi) void remote.request() }}>내 카페</button>
       <details className="account-menu" ref={account} onKeyDown={event => { if (event.key === 'Escape' && account.current) { account.current.open = false; account.current.querySelector('summary')?.focus() } }}>
         <summary aria-label="마이페이지"><Glyph name="user" size={23} /></summary>
         <div className="account-popover"><p><strong>{user.displayName}님</strong></p><button type="button" disabled={busy} onClick={onResurvey}><Glyph name="reset" size={19} />설문 다시하기<Glyph name="chevron" size={16} /></button><button type="button" disabled={busy} onClick={onLogout}><Glyph name="logout" size={19} />로그아웃</button></div>
@@ -162,7 +214,7 @@ export function MapExperience({ user, mock, history, empty, busy, error, onNext,
             {activeMenu.description.trim() && <p>{activeMenu.description}</p>}
             {location && <span>{distanceLabel(distanceMeters(location, activeMenu.cafe.location))}</span>}</div>
         </button>
-        <button type="button" className="card-favorite" aria-pressed={favorite(activeMenu.cafe)} aria-label="추천 카페 즐겨찾기"
+        <button type="button" className="card-favorite" aria-pressed={favorite(activeMenu.cafe)} aria-label="추천 카페 즐겨찾기" disabled={!!libraryApi && (!ready || remote.loading)}
           onClick={() => toggleFavorite(activeMenu.cafe, activeMenu)}>{favorite(activeMenu.cafe) ? '★' : '☆'}</button>
       </div>}
       {locationNotice && <p className="map-cafe-notice" role="status">{locationNotice}</p>}
@@ -192,8 +244,18 @@ export function MapExperience({ user, mock, history, empty, busy, error, onNext,
         if (opener.current?.isConnected && opener.current !== document.body) opener.current.focus()
         else libraryOpener.current?.focus()
       }} notify={notify} />
-    {libraryOpen && <CafeLibrary library={library} update={setLibrary} location={location} locate={locate} locating={locating} locationError={locationError} feedback={toast}
+    {libraryApi && remote.needsImport && <section className="library-sync-prompt" aria-label="기존 내 카페 데이터 이전">
+      <p>이 브라우저에 저장된 내 카페 데이터를 계정으로 옮길까요?</p>
+      <button type="button" disabled={remote.loading} onClick={() => void remote.request((client, signal) => client.importLibrary(user.id, signal, importPayload(legacy)))}>데이터 옮기기</button>
+      <button type="button" disabled={remote.loading} onClick={() => void remote.request((client, signal) => client.importLibrary(user.id, signal, { decline: true }))}>옮기지 않기</button>
+    </section>}
+    {libraryOpen && libraryApi && !ready && <section className="library-sync-prompt" aria-label="내 카페 동기화">
+      <p role="status">{remote.needsImport ? '이전 여부를 선택해 주세요.' : remote.error || '계정의 내 카페 데이터를 불러오는 중이에요.'}</p>
+      {remote.error && <button type="button" disabled={remote.loading} onClick={() => void remote.request()}>다시 불러오기</button>}
+      <button type="button" onClick={() => setLibraryOpen(false)}>닫기</button>
+    </section>}
+    {libraryOpen && ready && <CafeLibrary server={!!libraryApi} saving={libraryLoading} library={library} update={updateLibrary} location={location} locate={locate} locating={locating} locationError={locationError} feedback={toast}
       openCafe={openCafe} toggleFavorite={toggleFavorite} close={() => { setLibraryOpen(false); libraryOpener.current?.focus() }} />}
-    <div className={`demo-toast${toast && !libraryOpen ? ' visible' : ''}`} role="status" aria-live="polite">{libraryOpen ? '' : toast}</div>
+    <div className={`demo-toast${toast && (!libraryOpen || !ready) ? ' visible' : ''}`} role="status" aria-live="polite">{libraryOpen && ready ? '' : toast}</div>
   </main>
 }

@@ -46,6 +46,10 @@ export function createMockApi(storage?: Storage) {
       return respond(session())
     }
     const userId = user!
+    if (path === '/api/v1/me/library' || path.startsWith('/api/v1/me/library/visits/')) {
+      return respond({ settings: { record: true, sort: 'recent' }, importState: 'closed',
+        favorites: [], recentMenus: [], recentCafes: [], viewed: [] })
+    }
     const saved = Object.hasOwn(savedByUser, userId) ? savedByUser[userId] : initialPreferences
     if (path === '/api/v1/preference-questionnaire') return respond(questionnaire)
     if (path === '/api/v1/me/preferences') {

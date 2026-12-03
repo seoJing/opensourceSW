@@ -31,12 +31,20 @@ public class CatalogMenuCardLookup implements MenuCardLookup {
             var entry = catalog.findMenuWithPhoto(id).orElseThrow(() -> new IllegalStateException("Ranked menu missing"));
             var menu = entry.menu();
             var cafe = catalog.findCafe(menu.cafeId()).orElseThrow(() -> new IllegalStateException("Menu cafe missing"));
-            var location = cafe.location() == null ? null
-                    : new Location(cafe.location().latitude(), cafe.location().longitude());
-            return new Card(id, cafe.id(), menu.name(), menu.description() == null ? "" : menu.description(),
-                    entry.imageUrl(), menu.name(), menu.isDemo(), new Cafe(cafe.id(), cafe.name(), cafe.roadAddress(),
-                    location, directions(cafe)));
+            return toCard(entry, toCafe(cafe));
         });
+    }
+
+    public static Card toCard(CatalogRepository.MenuWithPhoto entry, Cafe cafe) {
+        var menu = entry.menu();
+        return new Card(menu.id(), cafe.id(), menu.name(), menu.description() == null ? "" : menu.description(),
+                entry.imageUrl(), menu.name(), menu.isDemo(), cafe);
+    }
+
+    public static Cafe toCafe(CatalogCafe cafe) {
+        var location = cafe.location() == null ? null
+                : new Location(cafe.location().latitude(), cafe.location().longitude());
+        return new Cafe(cafe.id(), cafe.name(), cafe.roadAddress(), location, directions(cafe));
     }
 
     private static String directions(CatalogCafe cafe) {

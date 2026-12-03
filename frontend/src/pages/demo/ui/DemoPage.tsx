@@ -5,6 +5,7 @@ import { exclusionLimit, submission } from '../model/preferences'
 import { EntryFlow, Survey } from './Onboarding'
 import { RegistrationForm } from './RegistrationForm'
 import { libraryKey, readLibrary } from '../model/library'
+import { liveTheme } from '../model/remoteLibrary'
 import './demo.css'
 
 const MapExperience = lazy(() => import('./MapExperience').then(module => ({ default: module.MapExperience })))
@@ -60,7 +61,9 @@ export default function DemoPage({ api = defaultApi, mock = devMock }: { api?: D
     const root = document.documentElement
     const system = window.matchMedia?.('(prefers-color-scheme: dark)')
     const updateScheme = () => { root.dataset.seedUserColorScheme = system?.matches ? 'dark' : 'light' }
-    root.dataset.seedColorMode = userId ? readLibrary(libraryKey(userId, mock)).settings.theme : 'system'
+    const key = userId && libraryKey(userId, mock)
+    const previousTheme = key ? readLibrary(key).settings.theme : 'system'
+    root.dataset.seedColorMode = key && !mock ? liveTheme(key, previousTheme) : previousTheme
     updateScheme()
     system?.addEventListener('change', updateScheme)
     return () => {
@@ -296,7 +299,7 @@ export default function DemoPage({ api = defaultApi, mock = devMock }: { api?: D
   }
 
   if (phase === 'map' && session?.user) return <Suspense fallback={<main className="demo-loading" role="status">행궁동 지도를 펼치고 있어요…</main>}>
-    <MapExperience key={libraryKey(session.user.id, mock)} user={session.user} mock={mock} history={history} empty={empty} busy={busy} error={error}
+    <MapExperience key={libraryKey(session.user.id, mock)} user={session.user} mock={mock} libraryApi={mock ? undefined : api} history={history} empty={empty} busy={busy} error={error}
       onNext={() => void run(client => recommend(client, history))}
       onReset={() => void run(async client => {
         const { menu } = await client.recommend([])
