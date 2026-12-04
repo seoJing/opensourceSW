@@ -1,167 +1,95 @@
-# 수원 랜덤 여행 코스 — 초기 개발 환경
+# 카페 지도 — 행궁동 카페 추천
 
-사용자 선호에 맞는 수원시 랜덤 여행 코스 서비스를 만들기 위한 5인 팀 프로젝트의 초기 모노레포입니다.
+수원 행궁동에서 먹고 싶은 메뉴를 먼저 고르고, 그 메뉴가 등록된 카페의 위치와 길찾기를 확인하는 웹 서비스입니다. 5인 팀이 GitHub Issue와 PR로 협업하고, Docker Compose로 공통 개발 환경을 구성했습니다.
 
-## 프로젝트 배경
+## 주요 기능
 
-수원시의 랜덤 여행 코스 추천 웹 서비스를 주제로, 5명의 팀원이 웹 개발과 오픈소스 협업 과정을 학습하는 프로젝트입니다. GitHub Issue와 PR로 작업을 관리하고, Docker로 동일한 개발 환경을 구성합니다.
-
-| 항목 | 내용 |
+| 기능 | 설명 |
 | --- | --- |
-| 주제 | 수원시 랜덤 여행 코스 추천 웹 서비스 |
-| 목적 | 웹 서비스 개발과 팀 협업 학습 |
-| 진행 단계 | 초기 저장소 및 공통 개발 환경 구성 |
+| 회원가입과 로그인 | 계정을 만들고 로그인하면 이전에 저장한 취향과 내 카페 기록을 불러옵니다. |
+| 취향 설문 | 메뉴 종류, 가격대, 단맛, 커피 기반 여부, 제공 온도, 시그니처 여부를 선택합니다. 커피 관련 문항은 음료를 선택했을 때 표시됩니다. 설문은 다시 작성할 수 있습니다. |
+| 메뉴 추천 | 저장한 취향과 메뉴 속성이 일치할 때마다 1점을 더합니다. 점수가 높은 메뉴부터 추천하고, 동점이면 카탈로그 등록 순서를 따릅니다. 카드를 넘겨 다른 메뉴를 볼 수 있습니다. |
+| 지도와 길찾기 | 추천 메뉴가 등록된 카페를 지도에서 확인하고, 상세 화면에서 주소와 외부 지도 길찾기 링크를 열 수 있습니다. |
+| 내 카페 | 즐겨찾기와 최근 본 메뉴·카페를 확인하고, 기록 저장 여부와 기본 정렬을 설정할 수 있습니다. |
 
-## 팀원 소개
+## 팀원
 
-| 구분 | 이름 | 역할 |
-| :---: | :---: | --- |
-| 팀원 1 | 서진규 | 팀장 |
-| 팀원 2 | 강연우 | BE |
-| 팀원 3 | 남경영 | FE |
-| 팀원 4 | 박용민 | BE |
-| 팀원 5 | 심유정 | BE |
+| 이름 | 역할 |
+| --- | --- |
+| 서진규 | 팀장 |
+| 강연우 | BE |
+| 남경영 | FE |
+| 박용민 | BE |
+| 심유정 | BE |
 
-## 현재 구현 범위
+## 로컬에서 실행하기
 
-현재는 React 프론트엔드, Spring Boot 백엔드, PostgreSQL을 한 번에 실행하고 협업을 시작할 수 있는 기반만 구현했습니다. 화면은 세 서비스의 연결 상태를 확인하는 용도이며 POI, 추천, 성향 테스트, 지도, 외부 API, 로그인과 실제 여행 기능은 아직 구현하지 않았습니다.
+Git과 Docker Desktop 또는 Compose 플러그인이 설치된 Docker Engine이 필요합니다. Node.js, Java, Maven, PostgreSQL은 컨테이너에서 실행합니다.
 
-## 구조
+### 1. 저장소 복제 및 시연 계정 해시 생성
 
-```text
-frontend/             React, Vite, Nginx
-backend/              Java 21, Spring Boot, Maven
-database/             향후 DB 초기화 자료 위치
-scripts/              Windows 및 macOS/Linux 명령
-docs/                 아키텍처 문서
-.github/               PR 템플릿과 CI
-docker-compose.yml     frontend, backend, db 통합 실행
-```
-
-상세 연결 구조는 [docs/architecture.md](docs/architecture.md)를 참고하세요.
-
-## 필요한 프로그램
-
-- Git
-- Docker Desktop 또는 Docker Engine(Compose 플러그인 포함)
-
-Node.js, Java, Maven, PostgreSQL은 호스트에 설치하지 않아도 됩니다.
-
-## 저장소를 받은 뒤 실행
-
-원격 저장소가 준비되면 다음과 같이 복제합니다. `<저장소-URL>`과 `<저장소-폴더>`는 팀 저장소 값으로 바꾸세요.
+마지막 명령에서 시연용 비밀번호를 입력하면 BCrypt 해시가 출력됩니다.
 
 ```sh
-git clone <저장소-URL>
-cd <저장소-폴더>
+git clone https://github.com/seoJing/opensourceSW.git
+cd opensourceSW
+docker compose -p opensourcesw build backend
+docker compose -p opensourcesw run --rm --no-deps --entrypoint java backend "-Dloader.main=com.suwontrip.app.auth.support.PasswordHashTool" -cp /app/app.jar org.springframework.boot.loader.launch.PropertiesLauncher
 ```
 
-### Windows PowerShell
+### 2. 현재 터미널에 해시 설정
+
+설문용 Compose 파일은 `DEMO_PASSWORD_HASH`를 요구합니다. 직전에 출력된 해시를 입력 프롬프트에 붙여 넣습니다.
+
+**Windows PowerShell**
 
 ```powershell
-./scripts/start.ps1
+$env:DEMO_PASSWORD_HASH = Read-Host '출력된 BCrypt 해시'
 ```
 
-### macOS/Linux
+**macOS/Linux**
 
 ```sh
-sh scripts/start.sh
+printf '출력된 BCrypt 해시: '
+IFS= read -r DEMO_PASSWORD_HASH
+export DEMO_PASSWORD_HASH
 ```
 
-시작 스크립트는 Docker 사용 가능 여부를 확인한 뒤 이미지를 빌드하고 세 서비스를 실행합니다. 모든 health check가 통과하면 접속 주소를 출력합니다.
+### 3. 설문과 추천을 포함해 시작
 
-## 접속 주소
-
-- 프론트엔드: <http://localhost:3000>
-- Nginx를 통한 백엔드 상태: <http://localhost:3000/api/health>
-- Spring Boot Actuator 직접 확인: <http://localhost:8080/actuator/health>
-
-PostgreSQL은 Compose 내부의 `db:5432`에서만 사용하며 호스트 포트로 공개하지 않습니다.
-
-## 수동 Docker Compose 실행
-
-스크립트 없이 실행하려면 저장소 루트에서 다음 명령을 사용합니다.
+같은 터미널에서 실행합니다. 설문 정의와 카탈로그 JSON은 저장소에 포함되어 있습니다.
 
 ```sh
-docker compose up --build -d
-docker compose ps
+docker compose -p opensourcesw -f docker-compose.yml -f backend/compose.preferences.yml -f backend/compose.catalog.yml config --quiet
+docker compose -p opensourcesw -f docker-compose.yml -f backend/compose.preferences.yml -f backend/compose.catalog.yml up --build -d --wait
+docker compose -p opensourcesw ps
 ```
 
-## 테스트
+[카페 지도](http://localhost:3000/)를 열고 `fe-demo`와 1단계에서 입력한 비밀번호로 로그인합니다. 로그인 화면에서 **회원가입**을 선택해 개인 계정을 만들 수도 있습니다. 로그인 후 설문을 작성하면 추천 메뉴와 카페가 표시됩니다.
 
-Docker만으로 프론트엔드 lint·테스트와 백엔드 테스트를 실행합니다.
+| 확인 항목 | 주소 |
+| --- | --- |
+| 카페 지도 | <http://localhost:3000/> |
+| 서비스 상태 화면 | <http://localhost:3000/status> |
+| Nginx를 통한 백엔드·DB 상태 | <http://localhost:3000/api/health> |
+| Spring Boot Actuator | <http://localhost:8080/actuator/health> |
 
-Windows PowerShell:
-
-```powershell
-./scripts/test.ps1
-```
-
-macOS/Linux:
+기본 `start` 스크립트는 서비스 연결 확인에 사용할 수 있습니다. 첫 실행에서 설문과 추천까지 사용하려면 위의 확장 Compose 명령을 실행하세요. 시작에 실패하면 아래 명령으로 백엔드 설정과 카탈로그 적재 로그를 확인할 수 있습니다.
 
 ```sh
-sh scripts/test.sh
+docker compose -p opensourcesw logs --tail=100 backend
 ```
 
-영역별로 직접 검증하려면 다음 명령을 사용할 수 있습니다.
+## 기술 구성
 
-```sh
-docker build --target test -t suwon-trip-frontend-test:local frontend
-docker build --target test -t suwon-trip-backend-test:local backend
-docker compose config
-docker compose build
-```
+| 영역 | 기술 및 구성 |
+| --- | --- |
+| 프론트엔드 | React, TypeScript, Vite, SEED Design, Leaflet, Nginx |
+| 백엔드 | Java 21, Spring Boot, Spring Security, Maven |
+| 데이터베이스 | PostgreSQL, Flyway, Docker named volume |
+| 개발과 협업 | Docker Compose, GitHub Issue·PR, GitHub Actions |
 
-## 종료
+Nginx는 `/api/v1/` 요청을 Spring Boot에 전달하고, Spring Boot는 Compose 내부 네트워크의 `db:5432`로 PostgreSQL에 연결합니다. 설문 정의와 카탈로그 JSON은 백엔드 컨테이너에 읽기 전용으로 마운트됩니다.
 
-Windows PowerShell:
+지도는 OpenStreetMap 원자료로 만든 SVG 위에 Leaflet으로 카페 좌표를 표시합니다. [지도 출처와 범위](frontend/public/maps/README.md)
 
-```powershell
-./scripts/stop.ps1
-```
-
-macOS/Linux:
-
-```sh
-sh scripts/stop.sh
-```
-
-일반 종료는 PostgreSQL named volume `suwon_trip_postgres_data`를 삭제하지 않으므로 로컬 데이터가 유지됩니다. 볼륨 삭제 명령은 자동화하지 않았습니다.
-
-## 자주 발생하는 문제
-
-### Docker가 실행되지 않음
-
-Docker Desktop 또는 Docker 데몬을 먼저 실행한 뒤 `docker info`와 `docker compose version`이 성공하는지 확인합니다.
-
-### 3000 또는 8080 포트 충돌
-
-다른 프로그램이 포트를 사용 중인지 확인하고 해당 프로그램을 종료합니다. 팀 공통 주소를 유지하기 위해 Compose 포트를 임의로 바꾸기 전 팀과 합의합니다.
-
-### 컨테이너 health check 실패
-
-상태와 최근 로그를 확인합니다.
-
-```sh
-docker compose ps
-docker compose logs --tail=200
-```
-
-DB가 healthy가 아니면 백엔드와 프론트엔드도 순서대로 시작되지 않습니다. 위 명령으로 DB 컨테이너의 상태와 로그를 먼저 확인합니다.
-
-### 이전 이미지 캐시가 의심됨
-
-소스와 의존성을 다시 반영해 빌드합니다.
-
-```sh
-docker compose build --no-cache
-docker compose up -d
-```
-
-## 협업 규칙 요약
-
-`main`에 직접 push하지 않습니다. 먼저 Issue를 만들고 최신 `main`에서 Issue 하나당 작업 브랜치 하나를 만든 뒤 `main` 대상으로 PR을 올립니다. 최소 1명의 리뷰를 받고 가능하면 Squash merge합니다.
-
-브랜치 이름, 테스트와 PR 작성법은 [CONTRIBUTING.md](CONTRIBUTING.md), AI 도구의 작업 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요.
-
-프론트·백 구분 없이 공동 작업할 때의 초기 구축 절차, 공통 설정 변경 규칙, PR 충돌 가능성 감지와 로컬 시연 점검은 [공동 작업 가이드](docs/collaboration.md)에 정리되어 있습니다.
